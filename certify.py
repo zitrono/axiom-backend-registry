@@ -4,7 +4,7 @@
   certify.py run --repo REPO [--url URL] --commit COMMIT --folder DIR --release RELEASE_DIR [--write]
       The certification run (the backend's image is the digest in DIR/image.pin; an entry records it beside the release's image). Clones REPO (a URL or a path; URL, if given, is the name printed for it), checks out COMMIT in a clean directory, and runs the backend's own ./check (the four checks of the
       backend's folder DIR) in the backend's own image, which ./check has compared by layers with the release's. Prints the entry: everything the run knows and nothing authored,
-      then the two authored lines as the entry begins them (hardware evidence: none unless --hardware TEXT; the last line, owner approval: pending). With --write the entry is also written to entries/<backend>-<commit9>-<release9>.txt; a file that exists is never overwritten.
+      then the two authored lines as the entry begins them (hardware evidence: none unless --hardware TEXT; the last line, the owner-approval line below). With --write the entry is also written to entries/<backend>-<commit9>-<release9>.txt; a file that exists is never overwritten.
       Refuses (exit 2) a backend whose framework.pin is not the digest of RELEASE_DIR's manifest.json, and exits 1 when ./check is red
       (nothing is written then).
   certify.py status --folder DIR
@@ -14,7 +14,7 @@
       The hermetic tests of the reader and of the entry's form.
 
 An entry is a text file, never edited: a new pair is a new entry, and a withdrawal is a line added at its end (`withdrawn: DATE; WORDS`). The
-owner's approval is a line added after the entry, never an edit of its last line (`owner approval: pending`):
+owner's approval is a line added after the entry, never an edit of its last line (the line that says the approval is the line below):
   approved: sha256:<64 hex> by owner on <date>[; "<the owner's words>"]
 the hex being the trusted-base sha256 the entry prints.
 """
@@ -70,7 +70,7 @@ def build_entry(info):
     L.append(indent(info['tb_text']).rstrip('\n'))
     L.append('')
     L.append('hardware evidence: %s' % info['hardware'])
-    L.append('owner approval: pending')
+    L.append('owner approval: the line below, added by the owner (`approved: sha256:<hex> by owner on <date>`); none means not approved')
     return '\n'.join(L) + '\n'
 
 
@@ -175,6 +175,8 @@ def test():
             info = {k: 'x' for k in keys}; info.update(commit='c' * 40, release_commit='r' * 40, status=0, seconds=1, image='sha256:' + '1' * 64, backend_image='sha256:' + '2' * 64)
             e = build_entry(info)
             self.assertIn('framework release image: sha256:' + '1' * 64, e); self.assertIn('backend image: sha256:' + '2' * 64, e)
+            self.assertTrue(e.splitlines()[-1].startswith('owner approval: the line below')); self.assertNotIn('pending', e)
+            self.entry('e2.txt', 'sha256:' + 'a' * 64, e.splitlines()[-1]); self.assertEqual(status_of('sha256:' + 'a' * 64, self.d), (None, ['e2.txt']))      # the printed line is no approval
     r = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(T))
     return 0 if r.wasSuccessful() else 1
 
