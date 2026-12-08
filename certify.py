@@ -2,8 +2,8 @@
 """certify.py: the certification run and the reader of the registry.
 
   certify.py run --repo REPO [--url URL] --commit COMMIT --folder DIR --release RELEASE_DIR [--write]
-      The certification run. Clones REPO (a URL or a path; URL, if given, is the name printed for it), checks out COMMIT in a clean directory, and runs the backend's own ./check (the four checks of the
-      backend's folder DIR) in the image the release's manifest names. Prints the entry: everything the run knows and nothing authored,
+      The certification run (the backend's image is the digest in DIR/image.pin; an entry records it beside the release's image). Clones REPO (a URL or a path; URL, if given, is the name printed for it), checks out COMMIT in a clean directory, and runs the backend's own ./check (the four checks of the
+      backend's folder DIR) in the backend's own image, which ./check has compared by layers with the release's. Prints the entry: everything the run knows and nothing authored,
       then the two authored lines as the entry begins them (hardware evidence: none unless --hardware TEXT; the last line, owner approval: pending). With --write the entry is also written to entries/<backend>-<commit9>-<release9>.txt; a file that exists is never overwritten.
       Refuses (exit 2) a backend whose framework.pin is not the digest of RELEASE_DIR's manifest.json, and exits 1 when ./check is red
       (nothing is written then).
@@ -49,8 +49,9 @@ def build_entry(info):
     L.append('framework release commit: %s' % info['release_commit'])
     L.append('framework release image: %s' % info['image'])
     L.append('framework release manifest sha256: %s' % info['pin'])
+    L.append('backend image: %s' % info['backend_image'])
     L.append('')
-    L.append('certification run: the backend\'s own ./check from a clean checkout of the commit, in the release\'s image; exit status %d, %d s' % (info['status'], info['seconds']))
+    L.append('certification run: the backend\'s own ./check from a clean checkout of the commit, in the backend\'s image (the release\'s image with layers added, compared by docker\'s layer list before the build); exit status %d, %d s' % (info['status'], info['seconds']))
     L.append('build: %s' % info['build'])
     L.append('rocqchk: %s' % info['rocqchk'])
     L.append('assumptions: the print of the instance side %s the print of the trusted base\'s axioms; the scope sentence %s' % (info['assump_eq'], info['scope_eq']))
@@ -88,6 +89,9 @@ def run(a):
         have = (folder / 'framework.pin').read_text().strip()
         if have != pin:
             print('refused: %s/framework.pin is %s, the release %s has the manifest digest %s: not a pair' % (a.folder, have, rel.name, pin), file=sys.stderr); return 2
+        img = folder / 'image.pin'
+        if not img.is_file(): print('refused: %s/image.pin is missing: a backend names its image by digest' % a.folder, file=sys.stderr); return 2
+        backend_image = img.read_text().strip()
         t = time.time()
         p = subprocess.run([str(folder / 'check')], cwd=folder, capture_output=True, text=True, env=dict(os.environ, FRAMEWORK_RELEASES=str(rel.parent)))
         seconds = round(time.time() - t)
@@ -100,7 +104,7 @@ def run(a):
         tb = (folder / TRUSTED_BASE).read_bytes()
         url = a.url or a.repo
         repo_name = url.rstrip('/').removesuffix('.git').split('/')[-1]
-        info = dict(backend=repo_name, folder=a.folder, repo=url, commit=commit, tags=tags, release_commit=manifest['commit'], image=manifest['image'], pin=pin,
+        info = dict(backend=repo_name, folder=a.folder, repo=url, commit=commit, tags=tags, release_commit=manifest['commit'], image=manifest['image'], backend_image=backend_image, pin=pin,
                     status=p.returncode, seconds=seconds,
                     build='green (dune build @verify built the theory: %d .vo files)' % len(list(out.glob('*.vo'))),
                     rocqchk='green (rocqchk over each module of the library: "%s")' % last,
@@ -166,6 +170,11 @@ def test():
         def test_approval_of_another_file_does_not_count(self):
             s = 'sha256:' + 'a' * 64; o = 'sha256:' + 'b' * 64; self.entry('e1.txt', s, 'approved: %s by owner on 2026-12-09' % o)
             self.assertEqual(status_of(s, self.d), (None, ['e1.txt']))
+        def test_entry_records_both_images(self):
+            keys = 'backend folder repo commit tags release_commit pin build rocqchk assump_eq scope_eq accept_eq assumptions allowance accept tb_sha tb_text hardware'.split()
+            info = {k: 'x' for k in keys}; info.update(commit='c' * 40, release_commit='r' * 40, status=0, seconds=1, image='sha256:' + '1' * 64, backend_image='sha256:' + '2' * 64)
+            e = build_entry(info)
+            self.assertIn('framework release image: sha256:' + '1' * 64, e); self.assertIn('backend image: sha256:' + '2' * 64, e)
     r = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(T))
     return 0 if r.wasSuccessful() else 1
 
