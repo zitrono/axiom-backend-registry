@@ -74,3 +74,4 @@ trusted-base list (the file, verbatim):
 
 hardware evidence: none
 owner approval: pending
+approved: sha256:78798c81d1e5bda028a588facbb933cdcf787d47db88b9023680cd75bc7fafce by owner on 2026-12-08; "Yes, I approve"
