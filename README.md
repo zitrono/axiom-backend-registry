@@ -13,7 +13,7 @@ Printed by the certification run (`certify.py run`), which clones the backend's 
 - the printed assumptions;
 - the sha256 of the trusted-base file, and the list itself (the file, verbatim).
 
-Written by a person: `hardware evidence: ` (who tested, on what, when, where the record is; or `none`), and the owner's approval. The entry ends with `owner approval: pending`. The approval is a line added after the entry, never an edit of it: `approved: sha256:<hex> by owner on <date>`, optionally followed by `; "<the owner's words>"`, the hex being the trusted-base sha256 the entry prints. That line is what `certified` means; there is no status field.
+Written by a person: `hardware evidence: ` (who tested, on what, when, where the record is; or `none`), and the owner's approval. The entry ends with the line ``owner approval: the line below, added by the owner (`approved: sha256:<hex> by owner on <date>`); none means not approved``, which stays true after the approval is added: no such line below it means not approved. The approval is a line added after the entry, never an edit of it: `approved: sha256:<hex> by owner on <date>`, optionally followed by `; "<the owner's words>"`, the hex being the trusted-base sha256 the entry prints. That line is what `certified` means; there is no status field.
 
 An entry is never edited. A new pair is a new entry. A withdrawal is a line added at the end: `withdrawn: <date>; <words>`. `certify.py run --write` refuses to overwrite an entry.
 
