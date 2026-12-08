@@ -1,0 +1,75 @@
+entry: axiom-backends riscv at 71ced3a05 against framework release 0adb57cf3
+
+backend repository: https://github.com/zitrono/axiom-backends
+backend folder: riscv
+backend commit: 71ced3a053229e2fe74ea319b290183d33590ea0
+backend tag: none
+
+framework release commit: 0adb57cf373b1a066289bc8acf4ac74723a50262
+framework release image: sha256:dbec5104941ca252ee36a0db643053fd61f50163d224ecb26942f8262e1f6156
+framework release manifest sha256: sha256:12d2fce2f45ddea7b9af9d60073614987aa553cc124701f29838180cc6fba275
+
+certification run: the backend's own ./check from a clean checkout of the commit, in the release's image; exit status 0, 28 s
+build: green (dune build @verify built the theory: 21 .vo files)
+rocqchk: green (rocqchk over each module of the library: "Modules were successfully checked")
+assumptions: the print of the instance side equals the print of the trusted base's axioms; the scope sentence equals expected-scope.txt
+acceptance: the print over the released applications equals expected-accept.txt
+
+printed assumptions of the instance side (assumptions_backend.out):
+    Axioms:
+    PropExtensionality.propositional_extensionality :
+      forall P Q : Prop, P <-> Q -> P = Q
+    FunctionalExtensionality.functional_extensionality_dep :
+      forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+      (forall x : A, f x = g x) -> f = g
+printed assumptions of the trusted base's axioms (allowance_backend.out):
+    Axioms:
+    PropExtensionality.propositional_extensionality :
+      forall P Q : Prop, P <-> Q -> P = Q
+    FunctionalExtensionality.functional_extensionality_dep :
+      forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+      (forall x : A, f x = g x) -> f = g
+acceptance print (app_accept.out):
+    Mailbox fits for any image and any arguments (L = M = 2^32 - 1) true
+    Mailbox ports true largest arity 3 answer cells 2
+    Mailbox compiled true valid true instructions 672
+    Mailbox encodings true
+    Mailbox sizes true code bytes 2688 image cells 12 stack words 14
+    Mailbox accepted true
+    Review fits for any image and any arguments (L = M = 2^32 - 1) true
+    Review ports true largest arity 3 answer cells 3
+    Review compiled true valid true instructions 838
+    Review encodings true
+    Review sizes true code bytes 3352 image cells 6 stack words 13
+    Review accepted true
+
+trusted-base file: riscv/lib/TrustedBase.v
+trusted-base sha256: sha256:78798c81d1e5bda028a588facbb933cdcf787d47db88b9023680cd75bc7fafce
+trusted-base list (the file, verbatim):
+    (* The trusted base of this backend, in one file: what the proof of the RISC-V instance rests on and does not prove. Four things, nothing else:
+       1. the two library axioms of the Stdlib that the bedrock2 compiler's proofs rest on (libraryAxioms; the assumptions check compares the print of the instance side against the print of this list);
+       2. the bedrock2 compiler and the RISC-V semantics, as libraries whose theorems are used;
+       3. the reading of the RISC-V ISA specification that the instance rests on (riscv-coq's run1);
+       4. the processor implements the RISC-V ISA.
+       Rows 2 to 4 are text: a human reads each; no detector exists for them. The framework's own trusted base (the Rocq kernel, the pinned toolchain, the axiom check) is that of the pinned framework release and is not restated here. *)
+    From Stdlib Require Import Strings.String.
+    From Stdlib Require Import Logic.FunctionalExtensionality Logic.PropExtensionality.
+    Local Open Scope string_scope.
+
+    (* an axiom named by a term, so that Print Assumptions of the list prints the axioms the terms rest on *)
+    Inductive AxiomRef : Type := AxTerm : forall {A : Type}, A -> AxiomRef.
+
+    (* the axioms of the Stdlib that the bedrock2 compiler's proofs rely on; no file of this repository states or uses either directly, and of the root statements only the reference root rests on them *)
+    Definition libraryAxioms : list AxiomRef :=
+      cons (AxTerm (@functional_extensionality_dep)) (cons (AxTerm propositional_extensionality) nil).
+
+    (* the rows, each a trusted step that is not proved: the sentence and its detector *)
+    Definition trustedRows : list (string * string) :=
+      ("the bedrock2 compiler and the RISC-V semantics, as libraries whose theorems are used (pins: bedrock2 757f17c608, coqutil 4c399b76, riscv-coq 45dc8dfc, installed in the build image)", "detector: none; a human reads it.") ::
+      ("the bedrock2 compiler's proofs rely on functional_extensionality_dep and propositional_extensionality (libraryAxioms above)", "detector: the assumptions check of this repository, which compares the print of the instance side with the print of libraryAxioms.") ::
+      ("the reading of the RISC-V ISA specification that the proved backend instance rests on is riscv-coq's run1 (library riscv.Platform.Run) over MetricMinimalMMIO with the FE310 external-call specification: the instruction set the lowering targets is the one run1 executes", "detector: none; a human reads run1 against the ISA specification.") ::
+      ("the processor implements the RISC-V ISA", "detector: none; a human reads it.") ::
+      nil.
+
+hardware evidence: none
+owner approval: pending
