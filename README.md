@@ -25,4 +25,4 @@ An entry is never edited. A new pair is a new entry. A withdrawal is a line adde
 
 `run` refuses a backend whose `framework.pin` is not the manifest digest of the release (not a pair), and prints no entry when `./check` is red. `status` says `UNAPPROVED` for a trusted-base file whose sha256 no entry holds an approval of, so a changed file shows as unapproved.
 
-Releases are read from a directory on this machine (`/mnt/nvme/gc-dev/releases/framework/<commit9>/`); the backend's `./check` finds the one its pin names.
+Releases are read from a local directory given by `--release`; the backend's `./check` finds the one its pin names.
